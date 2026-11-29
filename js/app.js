@@ -1,0 +1,137 @@
+import { icon } from './icons.js';
+import { toast } from './util.js';
+import * as home from './views/home.js';
+import * as calendar from './views/calendar.js';
+import * as notes from './views/notes.js';
+import * as settings from './views/settings.js';
+
+const TABS = [
+  { id: 'home', label: 'ホーム', icon: 'home', view: home },
+  { id: 'calendar', label: 'カレンダー', icon: 'calendar', view: calendar },
+  { id: 'notes', label: 'メモ', icon: 'note', view: notes },
+  { id: 'settings', label: '設定', icon: 'settings', view: settings },
+];
+
+const viewEl = document.getElementById('view');
+const tabbar = document.getElementById('tabbar');
+const fab = document.getElementById('fab');
+
+/* ---------- 下のタブ ---------- */
+
+tabbar.innerHTML = TABS.map(
+  (t) => `<button type="button" data-tab="${t.id}">${icon(t.icon)}<span class="label">${t.label}</span></button>`,
+).join('');
+fab.innerHTML = icon('plus');
+
+function currentTab() {
+  const id = location.hash.slice(1);
+  return TABS.find((t) => t.id === id) || TABS[0];
+}
+
+function show() {
+  const tab = currentTab();
+  tabbar.querySelectorAll('button').forEach((b) => {
+    if (b.dataset.tab === tab.id) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  });
+  tab.view.render(viewEl);
+  viewEl.classList.remove('enter');
+  void viewEl.offsetWidth; // 動きをやり直すため
+  viewEl.classList.add('enter');
+  window.scrollTo(0, 0);
+}
+
+tabbar.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-tab]');
+  if (!b) return;
+  if (location.hash.slice(1) === b.dataset.tab) return show();
+  location.hash = b.dataset.tab;
+});
+window.addEventListener('hashchange', show);
+
+/* ---------- ＋ボタンと選択シート ---------- */
+
+const sheet = document.getElementById('sheet');
+const backdrop = document.getElementById('backdrop');
+
+const CHOICES = [
+  { id: 'memo', label: 'メモ', icon: 'note', step: 4 },
+  { id: 'want', label: '行きたい', icon: 'place', step: 5 },
+  { id: 'plan', label: '予定', icon: 'calendar', step: 5 },
+];
+
+sheet.innerHTML = `
+  <h2 id="sheet-title">何を残す？</h2>
+  <ul class="choices">
+    ${CHOICES.map(
+      (c) => `<li><button type="button" data-choice="${c.id}" data-step="${c.step}">${icon(c.icon)}<span>${c.label}</span></button></li>`,
+    ).join('')}
+  </ul>`;
+
+function openSheet() {
+  backdrop.hidden = false;
+  sheet.hidden = false;
+  requestAnimationFrame(() => {
+    backdrop.classList.add('open');
+    sheet.classList.add('open');
+    sheet.querySelector('button').focus({ preventScroll: true });
+  });
+}
+
+function closeSheet() {
+  backdrop.classList.remove('open');
+  sheet.classList.remove('open');
+  setTimeout(() => {
+    backdrop.hidden = true;
+    sheet.hidden = true;
+  }, 240);
+  fab.focus({ preventScroll: true });
+}
+
+fab.addEventListener('click', openSheet);
+backdrop.addEventListener('click', closeSheet);
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !sheet.hidden) closeSheet();
+});
+sheet.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-choice]');
+  if (!b) return;
+  closeSheet();
+  toast(`ステップ${b.dataset.step}で作ります`);
+});
+
+/* ---------- 更新の知らせ ---------- */
+
+function setupServiceWorker() {
+  if (!('serviceWorker' in navigator)) return;
+  const bar = document.getElementById('update-bar');
+  let reloading = false;
+
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloading) return;
+    reloading = true;
+    location.reload();
+  });
+
+  navigator.serviceWorker.register('sw.js').then((reg) => {
+    const offer = (worker) => {
+      bar.hidden = false;
+      bar.querySelector('button').onclick = () => worker.postMessage({ type: 'SKIP_WAITING' });
+    };
+    if (reg.waiting && navigator.serviceWorker.controller) offer(reg.waiting);
+    reg.addEventListener('updatefound', () => {
+      const w = reg.installing;
+      if (!w) return;
+      w.addEventListener('statechange', () => {
+        if (w.state === 'installed' && navigator.serviceWorker.controller) offer(w);
+      });
+    });
+    // ホーム画面のアプリは開きっぱなしになりがちなので、前に出るたびに更新を確かめる
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') reg.update().catch(() => {});
+    });
+  }).catch(() => {});
+}
+
+show();
+setupServiceWorker();
