@@ -2,6 +2,7 @@ import { icon } from './icons.js';
 import { toast } from './util.js';
 import * as vault from './vault.js';
 import * as lockScreen from './lock.js';
+import * as editor from './editor.js';
 import * as home from './views/home.js';
 import * as calendar from './views/calendar.js';
 import * as notes from './views/notes.js';
@@ -31,7 +32,7 @@ function route() {
   return { tab: TABS.find((t) => t.id === id) || TABS[0], sub: sub || null };
 }
 
-function show() {
+function show({ refresh = false } = {}) {
   if (!vault.isUnlocked()) return;
   const { tab, sub } = route();
   tabbar.querySelectorAll('button').forEach((b) => {
@@ -39,11 +40,13 @@ function show() {
     else b.removeAttribute('aria-current');
   });
   tab.view.render(viewEl, sub);
+  if (refresh) return; // 保存した後の描き直しは、動かさず・スクロール位置もそのまま
   viewEl.classList.remove('enter');
   void viewEl.offsetWidth; // 動きをやり直すため
   viewEl.classList.add('enter');
   window.scrollTo(0, 0);
 }
+document.addEventListener('data-changed', () => show({ refresh: true }));
 
 tabbar.addEventListener('click', (e) => {
   const b = e.target.closest('[data-tab]');
@@ -82,26 +85,27 @@ function openSheet() {
   });
 }
 
-function closeSheet() {
+function closeSheet({ refocus = true } = {}) {
   backdrop.classList.remove('open');
   sheet.classList.remove('open');
   setTimeout(() => {
     backdrop.hidden = true;
     sheet.hidden = true;
   }, 240);
-  fab.focus({ preventScroll: true });
+  if (refocus) fab.focus({ preventScroll: true });
 }
 
 fab.addEventListener('click', openSheet);
 backdrop.addEventListener('click', closeSheet);
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !sheet.hidden) closeSheet();
-});
-sheet.addEventListener('click', (e) => {
+});sheet.addEventListener('click', (e) => {
   const b = e.target.closest('[data-choice]');
   if (!b) return;
-  closeSheet();
-  toast(`ステップ${b.dataset.step}で作ります`);
+  closeSheet({ refocus: false });
+  // 押したその流れで開く(iPhoneでキーボードをすぐ出すため)
+  if (b.dataset.choice === 'memo') editor.openMemo();
+  else toast(`ステップ${b.dataset.step}で作ります`);
 });
 
 /* ---------- 更新の知らせ ---------- */
@@ -149,6 +153,7 @@ function enterApp() {
   lastActive = Date.now();
   document.body.classList.remove('locked');
   show();
+  editor.resumeDraft(); // 書きかけがあれば続きから
 }
 
 function lockNow() {

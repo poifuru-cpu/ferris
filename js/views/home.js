@@ -4,6 +4,9 @@ import { nearestEvent } from '../events.js';
 import { getPrefs } from '../prefs.js';
 import { icon } from '../icons.js';
 import { esc, isIOS, isMobile, isStandalone } from '../util.js';
+import * as vault from '../vault.js';
+import { recent } from '../memos.js';
+import { memoItem, wireMemoItems } from './notes.js';
 
 // ホーム画面に追加していない時の案内(iPhoneは追加しないとデータが消えることがある)
 function installNotice() {
@@ -72,11 +75,28 @@ export function render(el) {
     <p class="home-date">${formatJP(today)}</p>
     ${counter(startDate, today)}
     ${startDate ? '' : `<ul class="facts">${eventRow(today)}</ul>`}
+    ${recentSection()}`;
+  wireMemoItems(el);
+}
+
+function recentSection() {
+  const list = recent(vault.list('memo'), 3);
+  if (!list.length) {
+    return `
     <section class="section">
       <h2>最近のメモ</h2>
       <div class="empty">
         <p>まだメモはありません。右下の＋から残せます。</p>
         <p class="ex">例：辛いものは少し苦手／好きな花はガーベラ</p>
       </div>
+    </section>`;
+  }
+  return `
+    <section class="section">
+      <div class="section-head">
+        <h2>最近のメモ</h2>
+        <a class="link-quiet" href="#notes">すべて見る</a>
+      </div>
+      <ul class="posts">${list.map(memoItem).join('')}</ul>
     </section>`;
 }

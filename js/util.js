@@ -9,12 +9,43 @@ export function esc(s) {
 }
 
 let toastTimer;
-export function toast(message, ms = 2400) {
+// action を渡すと「元に戻す」などのボタンが付く(押せるのは表示中の数秒だけ)
+export function toast(message, { ms, action, onAction } = {}) {
   const el = document.getElementById('toast');
-  el.textContent = message;
+  el.innerHTML = '';
+  const span = document.createElement('span');
+  span.textContent = message;
+  el.append(span);
+  if (action) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = action;
+    b.addEventListener('click', () => {
+      hideToast();
+      onAction();
+    });
+    el.append(b);
+  }
+  el.classList.toggle('has-action', !!action);
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+  toastTimer = setTimeout(hideToast, ms || (action ? 5000 : 2400));
+}
+
+export function hideToast() {
+  clearTimeout(toastTimer);
+  const el = document.getElementById('toast');
+  el.classList.remove('show', 'has-action');
+}
+
+export function debounce(fn, ms) {
+  let t;
+  const wrapped = (...args) => {
+    clearTimeout(t);
+    t = setTimeout(() => fn(...args), ms);
+  };
+  wrapped.cancel = () => clearTimeout(t);
+  return wrapped;
 }
 
 export function isStandalone() {

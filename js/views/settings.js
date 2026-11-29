@@ -79,7 +79,7 @@ export function render(el, sub) {
     b.addEventListener('click', () => {
       const row = rows.find((r) => r.id === b.dataset.row);
       if (b.dataset.row === 'lock') return document.dispatchEvent(new Event('request-lock'));
-      if (row && row.step) return toast(`ステップ${row.step}で作ります`);
+      if (row && row.step) return toast(`ステップ${row.step}で作ります`, {});
       location.hash = `settings/${b.dataset.row}`;
     }),
   );
