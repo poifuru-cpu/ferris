@@ -3,6 +3,7 @@ import * as vault from './vault.js';
 import { validatePassword } from './crypto.js';
 import { icon } from './icons.js';
 import { todayISO } from './dates.js';
+import { renderRestore } from './backup-ui.js';
 
 const el = document.getElementById('lock');
 let countdown = null;
@@ -60,11 +61,17 @@ export function showSetup(onDone) {
       ${SHOW_TOGGLE}
       ${FORGET_WARNING}
       <p class="form-error" role="alert"></p>
-      <button type="submit" class="btn">決めて始める</button>
+      <div class="actions">
+        <button type="submit" class="btn">決めて始める</button>
+        <button type="button" class="btn-quiet" data-restore>バックアップから戻す</button>
+      </div>
     </form>`;
   const form = el.querySelector('form');
   const error = form.querySelector('.form-error');
   wireShowToggle(form);
+  form.querySelector('[data-restore]').addEventListener('click', () =>
+    showRestore({ replacing: false, onDone, onBack: () => showSetup(onDone) }),
+  );
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -168,9 +175,15 @@ function showForgot(onUnlocked) {
         <button type="button" class="btn" data-back>戻る</button>
         <button type="submit" class="btn-quiet">すべて消して最初から</button>
       </div>
+      <hr class="rule">
+      <p>バックアップがあれば、バックアップした時のパスワードで戻せます。</p>
+      <button type="button" class="btn-quiet" data-restore>バックアップから戻す</button>
     </form>`;
   const form = el.querySelector('form');
   form.querySelector('[data-back]').addEventListener('click', () => showLock(onUnlocked));
+  form.querySelector('[data-restore]').addEventListener('click', () =>
+    showRestore({ replacing: true, onDone: onUnlocked, onBack: () => showForgot(onUnlocked) }),
+  );
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (form.word.value.trim() !== WORD) {
@@ -179,6 +192,26 @@ function showForgot(onUnlocked) {
     }
     await vault.wipeAll();
     showSetup(onUnlocked);
+  });
+}
+
+/* ---------- バックアップから戻す(ロック画面から) ---------- */
+
+function showRestore({ replacing, onDone, onBack }) {
+  clearInterval(countdown);
+  el.innerHTML = `
+    <div class="lock-inner">
+      <button type="button" class="back" data-back>${icon('chevronL')}<span>戻る</span></button>
+      <div data-area></div>
+    </div>`;
+  el.querySelector('[data-back]').addEventListener('click', onBack);
+  renderRestore(el.querySelector('[data-area]'), {
+    replacing,
+    heading: 'h1',
+    onDone: () => {
+      hide();
+      onDone();
+    },
   });
 }
 

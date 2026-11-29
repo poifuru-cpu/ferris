@@ -185,16 +185,34 @@ setInterval(() => {
   if (vault.isUnlocked() && Date.now() - lastActive > AUTO_LOCK_MS) lockNow();
 }, 10000);
 
+// ファイルを選ぶ画面・共有の画面を開いている間だけは、裏に回ってもロックしない(バックアップの操作が切れないように)
+let holdUntil = 0;
+document.addEventListener('suspend-lock', (e) => {
+  holdUntil = Date.now() + ((e.detail && e.detail.ms) || 120000);
+});
+document.addEventListener('resume-lock', () => {
+  holdUntil = 0;
+});
+// ファイルを選ぶ画面から戻ってきた時(キャンセルを含む)も元に戻す
+window.addEventListener('focus', () => {
+  holdUntil = 0;
+});
+const holding = () => Date.now() < holdUntil;
+
 // アプリを閉じた瞬間(裏に回った時)にロックし、アプリ切り替え画面に中身が映らないよう隠す
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') {
+    if (holding()) return;
     document.body.classList.add('covered');
     lockNow();
   } else {
     document.body.classList.remove('covered');
+    holdUntil = 0;
   }
 });
-window.addEventListener('pagehide', lockNow);
+window.addEventListener('pagehide', () => {
+  if (!holding()) lockNow();
+});
 document.addEventListener('request-lock', lockNow);
 
 async function start() {

@@ -10,6 +10,20 @@ const IV_BYTES = 12;
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 
+// バックアップのファイル(文字)にするための変換
+export function toB64(bytes) {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+export function fromB64(str) {
+  const s = atob(str);
+  const out = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+  return out;
+}
+
 export function randomBytes(n) {
   return crypto.getRandomValues(new Uint8Array(n));
 }

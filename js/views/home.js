@@ -7,6 +7,23 @@ import { esc, isIOS, isMobile, isStandalone } from '../util.js';
 import * as vault from '../vault.js';
 import { recent } from '../memos.js';
 import { memoItem, wireMemoItems } from './notes.js';
+import { backupDue } from '../backup.js';
+
+// 最後のバックアップ(一度もなければ使い始めた日)から2週間たったら知らせる
+function backupNotice(today) {
+  const last = vault.lastBackupDate();
+  const n = backupDue(last, getPrefs().createdAt, today);
+  if (n === null) return '';
+  return `
+    <div class="notice" role="note">
+      ${icon('share')}
+      <div>
+        <p>${last ? `最後のバックアップから${n}日たちました。` : 'まだ一度もバックアップしていません。'}</p>
+        <p class="sub">スマホをなくしたり壊れたりしても戻せるように、書き出しておきましょう。</p>
+        <p><a class="link" href="#settings/backup">バックアップする</a></p>
+      </div>
+    </div>`;
+}
 
 // ホーム画面に追加していない時の案内(iPhoneは追加しないとデータが消えることがある)
 function installNotice() {
@@ -73,6 +90,7 @@ export function render(el) {
 
   el.innerHTML = `
     ${installNotice()}
+    ${backupNotice(today)}
     <p class="home-date">${formatJP(today)}</p>
     ${counter(startDate, today)}
     ${startDate ? '' : `<ul class="facts">${eventRow(today)}</ul>`}

@@ -785,6 +785,28 @@ body.editing .fab { display: none; }
   color: var(--accent);
 }
 
+/* バックアップ */
+.btn-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  cursor: pointer;
+}
+.file-pick { position: relative; }
+.file-pick input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.section-rule { margin: 40px 0 32px; }
+.lock-inner .rule { margin-top: 32px; }
+.lock-inner .back { margin-bottom: 8px; }
+
 /* 行きたいリスト */
 .want {
   display: flex;

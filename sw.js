@@ -1,6 +1,6 @@
 // Ferris のサービスワーカー: アプリのファイルをスマホに保存して、電波がなくても開けるようにする。
 // ファイルを変えて公開するときは VERSION を上げる(js/version.js も同じ値に)。
-const VERSION = '0.5.0';
+const VERSION = '1.0.0';
 const CACHE = `ferris-${VERSION}`;
 
 // 画面を出すのに必ず要るもの(1つでも保存できなければやり直す)
@@ -10,6 +10,8 @@ const FILES = [
   'manifest.webmanifest',
   'css/app.css',
   'js/app.js',
+  'js/backup.js',
+  'js/backup-ui.js',
   'js/crypto.js',
   'js/db.js',
   'js/lock.js',

@@ -6,12 +6,12 @@ import { validatePassword } from '../crypto.js';
 import { getPrefs, setPrefs } from '../prefs.js';
 import { todayISO, parseISO, formatJP } from '../dates.js';
 import { BUILTIN_EVENTS } from '../events.js';
+import { renderExport, renderRestore, lastBackupLabel } from '../backup-ui.js';
 
-// まだの項目はステップ6で作る
 const rows = [
   { id: 'start', label: '付き合った日' },
   { id: 'password', label: 'パスワード変更' },
-  { id: 'backup', label: 'バックアップ', step: 6 },
+  { id: 'backup', label: 'バックアップ' },
   { id: 'events', label: '行事の表示切り替え' },
 ];
 
@@ -30,11 +30,11 @@ function fullDate(iso) {
 }
 
 function rowValue(r) {
-  if (r.step) return '準備中';
   if (r.id === 'start') {
     const s = getPrefs().startDate;
     return s ? fullDate(s) : '未設定';
   }
+  if (r.id === 'backup') return lastBackupLabel();
   if (r.id === 'events') {
     const hidden = (getPrefs().hiddenEvents || []).length;
     return hidden ? `${hidden}つ非表示` : 'すべて表示';
@@ -47,6 +47,7 @@ export function render(el, sub) {
   if (sub === 'start') return renderStart(el);
   if (sub === 'password') return renderPassword(el);
   if (sub === 'events') return renderEvents(el);
+  if (sub === 'backup') return renderBackup(el);
 
   el.innerHTML = `
     <div class="page-head"><h1>設定</h1></div>
@@ -83,9 +84,7 @@ export function render(el, sub) {
 
   el.querySelectorAll('[data-row]').forEach((b) =>
     b.addEventListener('click', () => {
-      const row = rows.find((r) => r.id === b.dataset.row);
       if (b.dataset.row === 'lock') return document.dispatchEvent(new Event('request-lock'));
-      if (row && row.step) return toast(`ステップ${row.step}で作ります`, {});
       location.hash = `settings/${b.dataset.row}`;
     }),
   );
@@ -145,6 +144,29 @@ function renderStart(el) {
       error.textContent = `保存できませんでした(${err.message})`;
       form.querySelector('button[type="submit"]').disabled = false;
     }
+  });
+}
+
+/* ---------- バックアップ ---------- */
+
+function renderBackup(el) {
+  el.innerHTML = `
+    ${BACK}
+    <div class="form" data-export-area></div>
+    <hr class="rule section-rule">
+    <div class="form" data-restore-area></div>`;
+  renderExport(el.querySelector('[data-export-area]'), {
+    onDone: () => {
+      const p = el.querySelector('[data-export-area] .sub');
+      if (p) p.textContent = `最後のバックアップ：${lastBackupLabel()}`;
+    },
+  });
+  renderRestore(el.querySelector('[data-restore-area]'), {
+    replacing: true,
+    onDone: () => {
+      location.hash = 'home';
+      document.dispatchEvent(new Event('data-changed'));
+    },
   });
 }
 

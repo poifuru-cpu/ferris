@@ -1,6 +1,16 @@
 // 金庫: 鍵を持っている間(ロック解除中)だけ、復号したデータをメモリに置く。ロックしたら全部捨てる
 import { db as idb } from './db.js';
-import { KDF_ITERATIONS, SALT_BYTES, randomBytes, validatePassword, deriveKey, encryptJSON, decryptJSON } from './crypto.js';
+import {
+  KDF_ITERATIONS,
+  SALT_BYTES,
+  randomBytes,
+  validatePassword,
+  deriveKey,
+  encryptJSON,
+  decryptJSON,
+  toB64,
+  fromB64,
+} from './crypto.js';
 
 export const SCHEMA = 1; // データの形の版。項目を増やす時はここを上げて migrate() で古い形を直す
 export const MAX_FAILS = 5;
@@ -11,6 +21,7 @@ let store = idb;
 let iterations = KDF_ITERATIONS;
 let key = null;
 let items = new Map();
+let lastBackup = null; // 最後にバックアップした日(日付だけなので暗号化しない)
 const beforeLockHooks = new Set();
 
 // テスト用: 保存先と鍵づくりの回数を差し替える
@@ -55,11 +66,12 @@ export async function setup(password, initial = []) {
     mem.set(id, { ...data, id });
   }
   await store.replaceAll(
-    { kdf: { salt, iterations, hash: 'SHA-256' }, verifier, schema: SCHEMA, attempts: { fails: 0, until: 0 } },
+    { kdf: { salt, iterations, hash: 'SHA-256' }, verifier, schema: SCHEMA, attempts: { fails: 0, until: 0 }, lastBackup: null },
     recs,
   );
   key = k;
   items = mem;
+  lastBackup = null;
 }
 
 // 戻り値: { ok: true } / { ok: false, remaining, waitUntil }
@@ -88,6 +100,7 @@ export async function unlock(password, now = Date.now()) {
     mem.set(rec.id, { ...migrate(await decryptJSON(k, rec)), id: rec.id });
   }
   await store.setMeta('attempts', { fails: 0, until: 0 });
+  lastBackup = (await store.getMeta('lastBackup')) || null;
   key = k;
   items = mem;
   return { ok: true };
@@ -171,4 +184,93 @@ export async function wipeAll() {
   await store.wipe();
   key = null;
   items = new Map();
+  lastBackup = null;
+}
+
+/* ---------- バックアップ ---------- */
+// 暗号化したまま書き出す。開くにはバックアップした時のパスワードが要る
+//   { app, format, schema, exportedAt, kdf:{salt,iterations,hash}, verifier:{iv,ct}, items:[{id,iv,ct}] }
+
+export const BACKUP_FORMAT = 1;
+
+export function lastBackupDate() {
+  return lastBackup;
+}
+
+export async function markBackedUp(dateISO) {
+  lastBackup = dateISO;
+  await store.setMeta('lastBackup', dateISO);
+}
+
+export async function exportBackup(todayISO) {
+  requireKey();
+  const kdf = await store.getMeta('kdf');
+  const verifier = await store.getMeta('verifier');
+  const recs = await store.getAllItems();
+  const box = (b) => ({ iv: toB64(b.iv), ct: toB64(b.ct) });
+  return JSON.stringify({
+    app: 'ferris',
+    format: BACKUP_FORMAT,
+    schema: (await store.getMeta('schema')) || SCHEMA,
+    exportedAt: todayISO,
+    kdf: { salt: toB64(kdf.salt), iterations: kdf.iterations, hash: kdf.hash },
+    verifier: box(verifier),
+    items: recs.map((r) => ({ id: r.id, ...box(r) })),
+  });
+}
+
+// バックアップの中身で、今のデータをすべて置き換える。成功したらロック解除した状態になる
+export async function restoreBackup(text, password) {
+  const notBackup = () => new Error('Ferrisのバックアップのファイルではありません');
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw notBackup();
+  }
+  if (!data || data.app !== 'ferris' || !data.kdf || !data.verifier || !Array.isArray(data.items)) throw notBackup();
+  if (data.format > BACKUP_FORMAT || data.schema > SCHEMA) {
+    throw new Error('新しい版のアプリで作られたバックアップです。アプリを更新してから戻してください');
+  }
+
+  let salt, verifier, recs;
+  try {
+    const unbox = (b) => ({ iv: fromB64(b.iv), ct: fromB64(b.ct) });
+    salt = fromB64(data.kdf.salt);
+    verifier = unbox(data.verifier);
+    recs = data.items.map((r) => ({ id: String(r.id), ...unbox(r) }));
+  } catch {
+    throw new Error('ファイルが壊れています');
+  }
+
+  const k = await deriveKey(password, salt, data.kdf.iterations);
+  try {
+    await decryptJSON(k, verifier);
+  } catch {
+    throw new Error('パスワードが違います(バックアップした時のパスワードを入れてください)');
+  }
+
+  // 全部開けることを確かめてから置き換える(途中で壊れていたら何も変えない)
+  const mem = new Map();
+  for (const r of recs) {
+    try {
+      mem.set(r.id, { ...migrate(await decryptJSON(k, r)), id: r.id });
+    } catch {
+      throw new Error('ファイルが壊れています');
+    }
+  }
+  const backedUp = /^\d{4}-\d{2}-\d{2}$/.test(data.exportedAt || '') ? data.exportedAt : null;
+  await store.replaceAll(
+    {
+      kdf: { salt, iterations: data.kdf.iterations, hash: 'SHA-256' },
+      verifier,
+      schema: SCHEMA,
+      attempts: { fails: 0, until: 0 },
+      lastBackup: backedUp,
+    },
+    recs,
+  );
+  key = k;
+  items = mem;
+  lastBackup = backedUp;
 }
