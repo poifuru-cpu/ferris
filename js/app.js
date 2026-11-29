@@ -25,19 +25,20 @@ tabbar.innerHTML = TABS.map(
 ).join('');
 fab.innerHTML = icon('plus');
 
-function currentTab() {
-  const id = location.hash.slice(1);
-  return TABS.find((t) => t.id === id) || TABS[0];
+// 「#settings/start」なら タブ=settings、中の画面=start
+function route() {
+  const [id, sub] = location.hash.slice(1).split('/');
+  return { tab: TABS.find((t) => t.id === id) || TABS[0], sub: sub || null };
 }
 
 function show() {
   if (!vault.isUnlocked()) return;
-  const tab = currentTab();
+  const { tab, sub } = route();
   tabbar.querySelectorAll('button').forEach((b) => {
     if (b.dataset.tab === tab.id) b.setAttribute('aria-current', 'page');
     else b.removeAttribute('aria-current');
   });
-  tab.view.render(viewEl);
+  tab.view.render(viewEl, sub);
   viewEl.classList.remove('enter');
   void viewEl.offsetWidth; // 動きをやり直すため
   viewEl.classList.add('enter');

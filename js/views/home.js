@@ -1,47 +1,77 @@
-import { todayISO, formatJP, nextAnnual, daysBetween } from '../dates.js';
+import { todayISO, formatJP, parseISO } from '../dates.js';
+import { dayCount, nextMilestone } from '../milestones.js';
+import { nearestEvent } from '../events.js';
+import { getPrefs } from '../prefs.js';
 import { icon } from '../icons.js';
-import { isIOS, isMobile, isStandalone } from '../util.js';
+import { esc, isIOS, isMobile, isStandalone } from '../util.js';
 
 // ホーム画面に追加していない時の案内(iPhoneは追加しないとデータが消えることがある)
 function installNotice() {
   if (isStandalone() || !isMobile()) return '';
-  if (isIOS()) {
-    return `
-      <div class="notice" role="note">
-        ${icon('share')}
-        <div>
-          <p>ホーム画面に追加して使ってください。</p>
-          <p class="sub">Safariの共有ボタン → 「ホーム画面に追加」。追加しないと、iPhoneではデータが消えることがあります。</p>
-        </div>
-      </div>`;
-  }
+  const how = isIOS()
+    ? 'Safariの共有ボタン → 「ホーム画面に追加」。追加しないと、iPhoneではデータが消えることがあります。'
+    : 'ブラウザのメニュー(︙) → 「ホーム画面に追加」または「アプリをインストール」。';
   return `
     <div class="notice" role="note">
       ${icon('share')}
       <div>
         <p>ホーム画面に追加して使ってください。</p>
-        <p class="sub">ブラウザのメニュー(︙) → 「ホーム画面に追加」または「アプリをインストール」。</p>
+        <p class="sub">${how}</p>
       </div>
     </div>`;
 }
 
+// 今年なら「3月8日（日）」、来年以降なら「2027年3月8日（月）」
+function when(iso, today) {
+  const sameYear = parseISO(iso).y === parseISO(today).y;
+  return sameYear ? formatJP(iso) : `${parseISO(iso).y}年${formatJP(iso)}`;
+}
+
+function left(days) {
+  return days === 0 ? '今日' : `あと${days}日`;
+}
+
+function counter(start, today) {
+  if (!start) {
+    return `
+      <div class="empty empty-start">
+        <p>付き合った日を入れると、ここに今日で何日目かが出ます。</p>
+        <p><a class="link" href="#settings/start">付き合った日を入れる</a></p>
+      </div>`;
+  }
+  const n = dayCount(start, today);
+  if (n < 1) {
+    return `
+      <div class="daycount"><span class="num">0</span><span class="unit">日目</span></div>
+      <p class="sub">${formatJP(start)}が1日目です(${left(1 - n)})。</p>
+      <ul class="facts">${eventRow(today)}</ul>`;
+  }
+  const m = nextMilestone(start, today);
+  return `
+    <div class="daycount" aria-label="今日で${n}日目">
+      <span class="num">${n}</span><span class="unit">日目</span>
+    </div>
+    <ul class="facts">
+      <li><span class="k">次の節目</span><span class="v">${esc(m.label)}<small>${when(m.date, today)}・${left(m.daysLeft)}</small></span></li>
+      ${eventRow(today)}
+    </ul>`;
+}
+
+function eventRow(today) {
+  const e = nearestEvent(today, { hidden: getPrefs().hiddenEvents || [] });
+  if (!e) return '';
+  return `<li><span class="k">近い予定</span><span class="v">${esc(e.name)}<small>${when(e.date, today)}・${left(e.daysLeft)}</small></span></li>`;
+}
+
 export function render(el) {
   const today = todayISO();
-  // 第1版のステップ1では見本の数字を出す。ステップ3で付き合った日から計算する
-  const eve = nextAnnual(12, 24, today);
-  const daysToEve = daysBetween(today, eve);
+  const { startDate } = getPrefs();
 
   el.innerHTML = `
     ${installNotice()}
     <p class="home-date">${formatJP(today)}</p>
-    <div class="daycount">
-      <span class="num">100</span><span class="unit">日目</span>
-    </div>
-    <p class="sample-note">見本の数字です。ステップ3で付き合った日から計算します。</p>
-    <ul class="facts">
-      <li><span class="k">次の節目</span><span class="v">200日<small>あと100日</small></span></li>
-      <li><span class="k">近い予定</span><span class="v">クリスマスイブ<small>${formatJP(eve, { withWeekday: false })}・${daysToEve === 0 ? '今日' : `あと${daysToEve}日`}</small></span></li>
-    </ul>
+    ${counter(startDate, today)}
+    ${startDate ? '' : `<ul class="facts">${eventRow(today)}</ul>`}
     <section class="section">
       <h2>最近のメモ</h2>
       <div class="empty">

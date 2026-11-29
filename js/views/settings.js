@@ -3,10 +3,12 @@ import { APP_VERSION } from '../version.js';
 import { toast, offlineReady } from '../util.js';
 import * as vault from '../vault.js';
 import { validatePassword } from '../crypto.js';
+import { getPrefs, setPrefs } from '../prefs.js';
+import { todayISO, parseISO, formatJP } from '../dates.js';
 
-// まだの項目はステップ3〜6で作る
+// まだの項目はステップ5〜6で作る
 const rows = [
-  { id: 'start', label: '付き合った日', step: 3 },
+  { id: 'start', label: '付き合った日' },
   { id: 'password', label: 'パスワード変更' },
   { id: 'backup', label: 'バックアップ', step: 6 },
   { id: 'events', label: '行事の表示切り替え', step: 5 },
@@ -22,7 +24,24 @@ async function updateOfflineStatus() {
 // 準備が終わった時(サービスワーカーが動き始めた時)に表示を変える
 document.addEventListener('offline-status', updateOfflineStatus);
 
-export function render(el) {
+function fullDate(iso) {
+  return `${parseISO(iso).y}年${formatJP(iso)}`;
+}
+
+function rowValue(r) {
+  if (r.step) return '準備中';
+  if (r.id === 'start') {
+    const s = getPrefs().startDate;
+    return s ? fullDate(s) : '未設定';
+  }
+  return '';
+}
+
+// 設定の中の画面は「#settings/start」のような形で開く(戻るボタンも効く)
+export function render(el, sub) {
+  if (sub === 'start') return renderStart(el);
+  if (sub === 'password') return renderPassword(el);
+
   el.innerHTML = `
     <div class="page-head"><h1>設定</h1></div>
     <ul class="list">
@@ -32,7 +51,7 @@ export function render(el) {
         <li>
           <button type="button" class="row" data-row="${r.id}">
             <span>${r.label}</span>
-            <span class="v">${r.step ? '準備中' : ''}${icon('chevronR')}</span>
+            <span class="v">${rowValue(r)}${icon('chevronR')}</span>
           </button>
         </li>`,
         )
@@ -60,11 +79,67 @@ export function render(el) {
     b.addEventListener('click', () => {
       const row = rows.find((r) => r.id === b.dataset.row);
       if (b.dataset.row === 'lock') return document.dispatchEvent(new Event('request-lock'));
-      if (b.dataset.row === 'password') return renderPassword(el);
-      if (row && row.step) toast(`ステップ${row.step}で作ります`);
+      if (row && row.step) return toast(`ステップ${row.step}で作ります`);
+      location.hash = `settings/${b.dataset.row}`;
     }),
   );
   updateOfflineStatus();
+}
+
+const BACK = `
+  <div class="page-head">
+    <a class="back" href="#settings">${icon('chevronL')}<span>設定</span></a>
+  </div>`;
+
+/* ---------- 付き合った日 ---------- */
+
+function renderStart(el) {
+  const today = todayISO();
+  const current = getPrefs().startDate || '';
+  el.innerHTML = `
+    ${BACK}
+    <form class="form" novalidate>
+      <h1>付き合った日</h1>
+      <label class="field">
+        <span class="field-label">この日を「1日目」として数えます</span>
+        <input type="date" name="start" value="${current}" max="${today}" required>
+      </label>
+      <p class="sub" data-preview></p>
+      <p class="form-error" role="alert"></p>
+      <button type="submit" class="btn">保存</button>
+    </form>`;
+  const form = el.querySelector('form');
+  const preview = form.querySelector('[data-preview]');
+  const error = form.querySelector('.form-error');
+  const showPreview = () => {
+    const v = form.start.value;
+    preview.textContent = /^\d{4}-\d{2}-\d{2}$/.test(v) ? fullDate(v) : '';
+  };
+  form.start.addEventListener('input', showPreview);
+  form.start.addEventListener('change', showPreview);
+  showPreview();
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const v = form.start.value;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) {
+      error.textContent = '日付を選んでください';
+      return;
+    }
+    if (v > today) {
+      error.textContent = '今日より後の日は選べません';
+      return;
+    }
+    form.querySelector('button[type="submit"]').disabled = true;
+    try {
+      await setPrefs({ startDate: v });
+      toast('保存しました');
+      location.hash = 'home';
+    } catch (err) {
+      error.textContent = `保存できませんでした(${err.message})`;
+      form.querySelector('button[type="submit"]').disabled = false;
+    }
+  });
 }
 
 /* ---------- パスワード変更 ---------- */
@@ -76,9 +151,7 @@ function renderPassword(el) {
       <input type="password" name="${name}" autocomplete="${ac}" autocapitalize="off" spellcheck="false" required>
     </label>`;
   el.innerHTML = `
-    <div class="page-head">
-      <button type="button" class="back" data-back>${icon('chevronL')}<span>設定</span></button>
-    </div>
+    ${BACK}
     <form class="form" novalidate>
       <h1>パスワード変更</h1>
       ${field('current', '今のパスワード', 'current-password')}
@@ -94,7 +167,6 @@ function renderPassword(el) {
       <p class="form-error" role="alert"></p>
       <button type="submit" class="btn">変える</button>
     </form>`;
-  el.querySelector('[data-back]').addEventListener('click', () => render(el));
   const form = el.querySelector('form');
   const error = form.querySelector('.form-error');
   form.addEventListener('submit', async (e) => {
@@ -111,8 +183,8 @@ function renderPassword(el) {
     btn.textContent = '変えています…';
     try {
       await vault.changePassword(form.current.value, form.next.value);
-      render(el);
       toast('パスワードを変えました');
+      location.hash = 'settings';
     } catch (err) {
       error.textContent = err.message;
       form.querySelectorAll('input, button').forEach((x) => { x.disabled = false; });
