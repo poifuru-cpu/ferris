@@ -1,6 +1,7 @@
 node_modules/
 # 本物のデータ・バックアップ・スクリーンショットは絶対に入れない
-backup-*
+# (アプリのファイル js/backup-ui.js などを巻き込まないよう、バックアップは .json に限定する)
+backup-*.json
 *.ferris
 screenshots/
 *.png.local

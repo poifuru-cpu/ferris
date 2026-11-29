@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { execSync } from 'node:child_process';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const sw = readFileSync(join(root, 'sw.js'), 'utf8');
@@ -32,6 +33,17 @@ test('保存リストのファイルがすべて存在する', () => {
     if (f === './') continue;
     assert.ok(existsSync(join(root, f)), `${f} がありません`);
   }
+});
+
+test('アプリのファイルが .gitignore で除外されていない(公開先で欠けない)', () => {
+  let ignored = '';
+  try {
+    ignored = execSync(`git check-ignore ${swFiles.filter((f) => f !== './').join(' ')}`, { cwd: root, encoding: 'utf8' });
+  } catch (err) {
+    // 終了コード1 = 除外されているファイルなし(正常)。git がない環境では確かめない
+    ignored = err.status === 1 ? '' : err.stdout || '';
+  }
+  assert.equal(ignored.trim(), '', `除外されている: ${ignored}`);
 });
 
 test('アプリのファイルがすべて保存リストに入っている(オフラインで欠けない)', () => {
