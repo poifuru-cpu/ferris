@@ -286,20 +286,59 @@ h1, h2 {
   font-variant-numeric: tabular-nums;
 }
 .cal button.today { color: var(--accent); font-weight: 500; }
-.cal button.today::after {
+/* 予定のある日は、数字の下に小さな点 */
+.cal button.has-ev::after {
   content: "";
   position: absolute;
   left: 50%;
-  bottom: 7px;
-  width: 14px;
-  margin-left: -7px;
-  border-top: 1.5px solid var(--accent);
+  bottom: 6px;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--accent);
 }
 .cal button[aria-pressed="true"] { border-color: var(--accent); }
 .cal .blank { height: 46px; }
 
 .day-detail { margin-top: 24px; }
 .day-detail h2 { margin-bottom: 8px; }
+
+.events {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+.events li { border-bottom: 1px solid var(--line); }
+.ev {
+  display: grid;
+  grid-template-columns: 3.5em 1fr;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 0;
+  text-align: left;
+}
+button.ev:active { background: var(--line); }
+.ev-time {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.ev-body {
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+.add-plan {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.add-plan .icon { width: 18px; height: 18px; }
+
+/* ホームの「近い予定」はカレンダーへのリンク */
+a.v { color: inherit; text-decoration: none; }
 
 /* ---------- メモ(上部のタブ) ---------- */
 
@@ -745,6 +784,37 @@ body.editing .fab { display: none; }
   border-radius: var(--radius);
   color: var(--accent);
 }
+
+/* 行きたいリスト */
+.want {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.want .post { flex: 1; min-width: 0; }
+.want.is-done .post-text { color: var(--sub); }
+.post-note {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-top: 2px;
+  color: var(--sub);
+  white-space: pre-wrap;
+}
+.went {
+  flex: none;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  color: var(--accent);
+}
+.went:active { background: var(--accent); color: var(--bg); }
+
+/* 設定のチェック付きの行 */
+.list .row.check { color: var(--text); cursor: pointer; }
+.list .row.check .v { margin-left: auto; }
 
 /* ホームの最近のメモは2行まで */
 .section .post-text {

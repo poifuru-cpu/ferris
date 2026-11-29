@@ -1,5 +1,4 @@
 import { icon } from './icons.js';
-import { toast } from './util.js';
 import * as vault from './vault.js';
 import * as lockScreen from './lock.js';
 import * as editor from './editor.js';
@@ -62,16 +61,16 @@ const sheet = document.getElementById('sheet');
 const backdrop = document.getElementById('backdrop');
 
 const CHOICES = [
-  { id: 'memo', label: 'メモ', icon: 'note', step: 4 },
-  { id: 'want', label: '行きたい', icon: 'place', step: 5 },
-  { id: 'plan', label: '予定', icon: 'calendar', step: 5 },
+  { id: 'memo', label: 'メモ', icon: 'note' },
+  { id: 'want', label: '行きたい', icon: 'place' },
+  { id: 'plan', label: '予定', icon: 'calendar' },
 ];
 
 sheet.innerHTML = `
   <h2 id="sheet-title">何を残す？</h2>
   <ul class="choices">
     ${CHOICES.map(
-      (c) => `<li><button type="button" data-choice="${c.id}" data-step="${c.step}">${icon(c.icon)}<span>${c.label}</span></button></li>`,
+      (c) => `<li><button type="button" data-choice="${c.id}">${icon(c.icon)}<span>${c.label}</span></button></li>`,
     ).join('')}
   </ul>`;
 
@@ -103,9 +102,18 @@ document.addEventListener('keydown', (e) => {
   const b = e.target.closest('[data-choice]');
   if (!b) return;
   closeSheet({ refocus: false });
+  const { tab } = route();
   // 押したその流れで開く(iPhoneでキーボードをすぐ出すため)
-  if (b.dataset.choice === 'memo') editor.openMemo();
-  else toast(`ステップ${b.dataset.step}で作ります`);
+  if (b.dataset.choice === 'memo') {
+    if (tab.id === 'notes') notes.setSub('memo');
+    editor.open('memo');
+  } else if (b.dataset.choice === 'want') {
+    if (tab.id === 'notes') notes.setSub('want');
+    editor.open('want');
+  } else {
+    // カレンダーを見ている時は、選んでいる日を初期値にする
+    editor.open('plan', { ctx: { date: tab.id === 'calendar' ? calendar.selectedDate() : null } });
+  }
 });
 
 /* ---------- 更新の知らせ ---------- */

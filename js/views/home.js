@@ -1,6 +1,6 @@
 import { todayISO, formatJP, parseISO } from '../dates.js';
 import { dayCount, nextMilestone } from '../milestones.js';
-import { nearestEvent } from '../events.js';
+import { upcoming } from '../plans.js';
 import { getPrefs } from '../prefs.js';
 import { icon } from '../icons.js';
 import { esc, isIOS, isMobile, isStandalone } from '../util.js';
@@ -61,9 +61,10 @@ function counter(start, today) {
 }
 
 function eventRow(today) {
-  const e = nearestEvent(today, { hidden: getPrefs().hiddenEvents || [] });
+  const e = upcoming(today, { plans: vault.list('plan'), hidden: getPrefs().hiddenEvents || [] });
   if (!e) return '';
-  return `<li><span class="k">近い予定</span><span class="v">${esc(e.name)}<small>${when(e.date, today)}・${left(e.daysLeft)}</small></span></li>`;
+  const detail = [`${when(e.date, today)}${e.time ? ` ${esc(e.time)}` : ''}`, left(e.daysLeft)].join('・');
+  return `<li><span class="k">近い予定</span><a class="v" href="#calendar">${esc(e.title)}<small>${detail}</small></a></li>`;
 }
 
 export function render(el) {

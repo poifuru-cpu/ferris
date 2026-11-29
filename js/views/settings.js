@@ -5,13 +5,14 @@ import * as vault from '../vault.js';
 import { validatePassword } from '../crypto.js';
 import { getPrefs, setPrefs } from '../prefs.js';
 import { todayISO, parseISO, formatJP } from '../dates.js';
+import { BUILTIN_EVENTS } from '../events.js';
 
-// まだの項目はステップ5〜6で作る
+// まだの項目はステップ6で作る
 const rows = [
   { id: 'start', label: '付き合った日' },
   { id: 'password', label: 'パスワード変更' },
   { id: 'backup', label: 'バックアップ', step: 6 },
-  { id: 'events', label: '行事の表示切り替え', step: 5 },
+  { id: 'events', label: '行事の表示切り替え' },
 ];
 
 async function updateOfflineStatus() {
@@ -34,6 +35,10 @@ function rowValue(r) {
     const s = getPrefs().startDate;
     return s ? fullDate(s) : '未設定';
   }
+  if (r.id === 'events') {
+    const hidden = (getPrefs().hiddenEvents || []).length;
+    return hidden ? `${hidden}つ非表示` : 'すべて表示';
+  }
   return '';
 }
 
@@ -41,6 +46,7 @@ function rowValue(r) {
 export function render(el, sub) {
   if (sub === 'start') return renderStart(el);
   if (sub === 'password') return renderPassword(el);
+  if (sub === 'events') return renderEvents(el);
 
   el.innerHTML = `
     <div class="page-head"><h1>設定</h1></div>
@@ -140,6 +146,37 @@ function renderStart(el) {
       form.querySelector('button[type="submit"]').disabled = false;
     }
   });
+}
+
+/* ---------- 行事の表示切り替え ---------- */
+
+function renderEvents(el) {
+  const hidden = getPrefs().hiddenEvents || [];
+  el.innerHTML = `
+    ${BACK}
+    <div class="form">
+      <h1>行事の表示切り替え</h1>
+      <p class="sub">チェックを外した行事は、カレンダーとホームに出なくなります。</p>
+      <ul class="list">
+        ${BUILTIN_EVENTS.map(
+          (e) => `
+          <li>
+            <label class="row check">
+              <input type="checkbox" data-event="${e.id}" ${hidden.includes(e.id) ? '' : 'checked'}>
+              <span>${e.name}</span>
+              <span class="v">${e.month}月${e.day}日</span>
+            </label>
+          </li>`,
+        ).join('')}
+      </ul>
+      <p class="sub">誕生日などは、＋の「予定」で「毎年くり返す」にして入れてください。</p>
+    </div>`;
+  el.querySelectorAll('[data-event]').forEach((cb) =>
+    cb.addEventListener('change', async () => {
+      const next = BUILTIN_EVENTS.filter((e) => !el.querySelector(`[data-event="${e.id}"]`).checked).map((e) => e.id);
+      await setPrefs({ hiddenEvents: next });
+    }),
+  );
 }
 
 /* ---------- パスワード変更 ---------- */
