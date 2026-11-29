@@ -339,6 +339,8 @@ h1, h2 {
   gap: 4px;
 }
 .list .row .icon { width: 18px; height: 18px; }
+.list-gap { margin-top: 32px; }
+.list-note { margin-top: 8px; }
 .list-caption {
   margin: 32px 0 8px;
   color: var(--sub);

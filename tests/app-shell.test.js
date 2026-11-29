@@ -15,9 +15,11 @@ function listFiles(dir) {
   });
 }
 
-const swFiles = JSON.parse(
-  sw.match(/const FILES = (\[[\s\S]*?\]);/)[1].replace(/'/g, '"').replace(/,\s*\]/, ']'),
-);
+const readList = (name) =>
+  JSON.parse(
+    sw.match(new RegExp(`const ${name} = (\\[[\\s\\S]*?\\]);`))[1].replace(/'/g, '"').replace(/,\s*\]/, ']'),
+  );
+const swFiles = [...readList('FILES'), ...readList('FONTS')];
 
 test('sw.js と js/version.js の版番号がそろっている', () => {
   const swVer = sw.match(/const VERSION = '([^']+)'/)[1];

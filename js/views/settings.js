@@ -1,6 +1,6 @@
 import { icon } from '../icons.js';
 import { APP_VERSION } from '../version.js';
-import { toast } from '../util.js';
+import { toast, offlineReady } from '../util.js';
 
 // 中身はステップ2〜6で作る。今は並びと見た目だけ
 const rows = [
@@ -9,6 +9,16 @@ const rows = [
   { label: 'バックアップ', step: 6 },
   { label: '行事の表示切り替え', step: 5 },
 ];
+
+async function updateOfflineStatus() {
+  const el = document.getElementById('offline-status');
+  if (!el) return;
+  const ready = await offlineReady();
+  el.querySelector('.v').textContent = ready ? '完了' : '準備中';
+  document.getElementById('offline-help').hidden = ready;
+}
+// 準備が終わった時(サービスワーカーが動き始めた時)に表示を変える
+document.addEventListener('offline-status', updateOfflineStatus);
 
 export function render(el) {
   el.innerHTML = `
@@ -26,9 +36,19 @@ export function render(el) {
         )
         .join('')}
     </ul>
+    <ul class="list list-gap">
+      <li>
+        <div class="row" id="offline-status">
+          <span>電波なしで開く準備</span>
+          <span class="v">確認中</span>
+        </div>
+      </li>
+    </ul>
+    <p class="list-note sub" id="offline-help" hidden>電波のある所で、ホーム画面のアイコンから開いたまま少し待つと「完了」になります。</p>
     <p class="app-version">Ferris ${APP_VERSION}</p>`;
 
   el.querySelectorAll('[data-step]').forEach((b) =>
     b.addEventListener('click', () => toast(`ステップ${b.dataset.step}で作ります`)),
   );
+  updateOfflineStatus();
 }

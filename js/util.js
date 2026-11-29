@@ -26,6 +26,13 @@ export function isIOS() {
   return /iPhone|iPad|iPod/.test(ua) || (ua.includes('Macintosh') && navigator.maxTouchPoints > 1);
 }
 
+// 電波がなくても開ける状態か(アプリのファイルがスマホに保存され、それを使って動いているか)
+export async function offlineReady() {
+  if (!('serviceWorker' in navigator) || !navigator.serviceWorker.controller) return false;
+  if (!('caches' in window)) return false;
+  return !!(await caches.match('index.html'));
+}
+
 export function isMobile() {
   return isIOS() || /Android/.test(navigator.userAgent);
 }

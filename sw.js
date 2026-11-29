@@ -1,8 +1,9 @@
 // Ferris のサービスワーカー: アプリのファイルをスマホに保存して、電波がなくても開けるようにする。
 // ファイルを変えて公開するときは VERSION を上げる(js/version.js も同じ値に)。
-const VERSION = '0.1.0';
+const VERSION = '0.1.1';
 const CACHE = `ferris-${VERSION}`;
 
+// 画面を出すのに必ず要るもの(1つでも保存できなければやり直す)
 const FILES = [
   './',
   'index.html',
@@ -17,9 +18,6 @@ const FILES = [
   'js/views/calendar.js',
   'js/views/notes.js',
   'js/views/settings.js',
-  'fonts/ZenMaruGothic-Regular.woff2',
-  'fonts/ZenMaruGothic-Medium.woff2',
-  'fonts/CormorantGaramond-Light.woff2',
   'icons/icon.svg',
   'icons/icon-192.png',
   'icons/icon-512.png',
@@ -27,12 +25,22 @@ const FILES = [
   'icons/apple-touch-icon.png',
 ];
 
+// 大きいので別扱い(保存できなくても、ふつうのフォントで開ける)
+const FONTS = [
+  'fonts/ZenMaruGothic-Regular.woff2',
+  'fonts/ZenMaruGothic-Medium.woff2',
+  'fonts/CormorantGaramond-Light.woff2',
+];
+
+// GitHub Pages の一時保存を飛ばして、必ず最新のファイルを取る
+const fresh = (f) => new Request(f, { cache: 'reload' });
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((cache) =>
-      // GitHub Pages の一時保存を飛ばして、必ず最新のファイルを取る
-      cache.addAll(FILES.map((f) => new Request(f, { cache: 'reload' }))),
-    ),
+    caches.open(CACHE).then(async (cache) => {
+      await cache.addAll(FILES.map(fresh));
+      await Promise.all(FONTS.map((f) => cache.add(fresh(f)).catch(() => {})));
+    }),
   );
 });
 
@@ -49,6 +57,18 @@ self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
+// 保存してあればそれを使い、なければ取りに行って保存しておく
+async function fromCache(req, fallbacks = []) {
+  const cache = await caches.open(CACHE);
+  for (const key of [req, ...fallbacks]) {
+    const hit = await cache.match(key, { ignoreSearch: true });
+    if (hit) return hit;
+  }
+  const res = await fetch(req);
+  if (res.ok && res.type === 'basic' && !res.redirected) cache.put(req, res.clone()).catch(() => {});
+  return res;
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
@@ -56,8 +76,8 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (req.mode === 'navigate') {
-    event.respondWith(caches.match('index.html').then((r) => r || fetch(req)));
+    event.respondWith(fromCache('index.html', ['./']));
     return;
   }
-  event.respondWith(caches.match(req, { ignoreSearch: true }).then((r) => r || fetch(req)));
+  event.respondWith(fromCache(req));
 });

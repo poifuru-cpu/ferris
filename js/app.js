@@ -106,9 +106,12 @@ function setupServiceWorker() {
   if (!('serviceWorker' in navigator)) return;
   const bar = document.getElementById('update-bar');
   let reloading = false;
+  // 初めて開いた時は読み込み直さない(保存の途中で邪魔をしないため)。更新の時だけ読み込み直す
+  const hadController = !!navigator.serviceWorker.controller;
 
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (reloading) return;
+    document.dispatchEvent(new Event('offline-status'));
+    if (!hadController || reloading) return;
     reloading = true;
     location.reload();
   });
@@ -132,6 +135,9 @@ function setupServiceWorker() {
     });
   }).catch(() => {});
 }
+
+// 「容量が足りなくてもこのデータは消さないで」とブラウザに頼む
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
 show();
 setupServiceWorker();
