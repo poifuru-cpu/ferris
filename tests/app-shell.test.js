@@ -44,6 +44,18 @@ test('アプリのファイルがすべて保存リストに入っている(オ�
   for (const f of needed) assert.ok(swFiles.includes(f), `${f} が sw.js の FILES にありません`);
 });
 
+test('文字コードが正しい(先頭にBOMがなく、文字化けしていない)', () => {
+  const files = ['index.html', 'sw.js', 'manifest.webmanifest', 'package.json', ...listFiles('js'), ...listFiles('css')];
+  for (const f of files) {
+    const buf = readFileSync(join(root, f));
+    assert.ok(!(buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf), `${f} の先頭にBOM`);
+    const text = buf.toString('utf8');
+    assert.ok(!text.includes('�'), `${f} が文字化け`);
+    // UTF-8 を Shift_JIS として読み違えた時に出る字(縺 繧 繝)がない
+    assert.ok(!/[縺繧繝]/.test(text), `${f} が文字化け(Shift_JISとして読まれた跡)`);
+  }
+});
+
 test('外部のサイトに通信するURLが書かれていない', () => {
   const files = ['index.html', 'sw.js', 'manifest.webmanifest', ...listFiles('js'), ...listFiles('css')];
   for (const f of files) {

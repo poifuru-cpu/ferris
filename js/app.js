@@ -1,5 +1,7 @@
 import { icon } from './icons.js';
 import { toast } from './util.js';
+import * as vault from './vault.js';
+import * as lockScreen from './lock.js';
 import * as home from './views/home.js';
 import * as calendar from './views/calendar.js';
 import * as notes from './views/notes.js';
@@ -29,6 +31,7 @@ function currentTab() {
 }
 
 function show() {
+  if (!vault.isUnlocked()) return;
   const tab = currentTab();
   tabbar.querySelectorAll('button').forEach((b) => {
     if (b.dataset.tab === tab.id) b.setAttribute('aria-current', 'page');
@@ -136,8 +139,62 @@ function setupServiceWorker() {
   }).catch(() => {});
 }
 
+/* ---------- ロック ---------- */
+
+const AUTO_LOCK_MS = 5 * 60 * 1000; // 5分操作しないとロック
+let lastActive = Date.now();
+
+function enterApp() {
+  lastActive = Date.now();
+  document.body.classList.remove('locked');
+  show();
+}
+
+function lockNow() {
+  if (!vault.isUnlocked()) return;
+  vault.lock(); // 鍵と復号したデータをメモリから捨てる
+  if (!sheet.hidden) {
+    backdrop.hidden = true;
+    sheet.hidden = true;
+    backdrop.classList.remove('open');
+    sheet.classList.remove('open');
+  }
+  viewEl.innerHTML = '';
+  document.body.classList.add('locked');
+  lockScreen.showLock(enterApp);
+}
+
+['pointerdown', 'keydown', 'input', 'touchstart', 'wheel'].forEach((type) =>
+  document.addEventListener(type, () => { lastActive = Date.now(); }, { passive: true, capture: true }),
+);
+setInterval(() => {
+  if (vault.isUnlocked() && Date.now() - lastActive > AUTO_LOCK_MS) lockNow();
+}, 10000);
+
+// アプリを閉じた瞬間(裏に回った時)にロックし、アプリ切り替え画面に中身が映らないよう隠す
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') {
+    document.body.classList.add('covered');
+    lockNow();
+  } else {
+    document.body.classList.remove('covered');
+  }
+});
+window.addEventListener('pagehide', lockNow);
+document.addEventListener('request-lock', lockNow);
+
+async function start() {
+  try {
+    if (await vault.isSetUp()) lockScreen.showLock(enterApp);
+    else lockScreen.showSetup(enterApp);
+  } catch (err) {
+    document.getElementById('lock').hidden = false;
+    document.getElementById('lock').textContent = `データを読み込めませんでした(${err.message})`;
+  }
+}
+
 // 「容量が足りなくてもこのデータは消さないで」とブラウザに頼む
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
-show();
+start();
 setupServiceWorker();

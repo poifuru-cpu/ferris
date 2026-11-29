@@ -22,7 +22,9 @@
   <link rel="stylesheet" href="css/app.css">
   <script type="module" src="js/app.js"></script>
 </head>
-<body>
+<body class="locked">
+  <!-- パスワードを入れるまでは、ここ(ロック画面)以外は何も出さない -->
+  <div id="lock" class="lock" hidden></div>
   <main id="view" class="view" tabindex="-1"></main>
 
   <button type="button" id="fab" class="fab" aria-label="記録する" aria-haspopup="dialog"></button>
