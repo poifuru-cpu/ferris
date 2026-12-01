@@ -8,6 +8,34 @@ import * as vault from '../vault.js';
 import { recent } from '../memos.js';
 import { memoItem, wireMemoItems } from './notes.js';
 import { backupDue } from '../backup.js';
+import * as review from './review.js';
+import { meetOn, setMet, unsetMet } from '../meet-actions.js';
+import { meetSummary } from '../meets.js';
+
+// 今日会ったら1回押すだけ
+function meetRow(today) {
+  if (meetOn(today)) {
+    const n = meetSummary(vault.list('meet'), today).thisMonth;
+    return `
+      <div class="meet-row is-done">
+        ${icon('check')}<span>今日は会った日(今月${n}回目)</span>
+        <button type="button" class="btn-quiet" data-unmeet>取り消す</button>
+      </div>`;
+  }
+  return `
+    <div class="meet-row">
+      <button type="button" class="btn btn-outline" data-meet>${icon('check')}今日会った</button>
+    </div>`;
+}
+
+function reviewLink() {
+  return `
+    <a class="review-link" href="#home/review">
+      ${icon('chart')}
+      <span class="review-link-text"><span>ふりかえり</span><span class="sub">会った回数・スタンプカード</span></span>
+      ${icon('chevronR')}
+    </a>`;
+}
 
 // 最後のバックアップ(一度もなければ使い始めた日)から2週間たったら知らせる
 function backupNotice(today) {
@@ -84,7 +112,8 @@ function eventRow(today) {
   return `<li><span class="k">近い予定</span><a class="v" href="#calendar">${esc(e.title)}<small>${detail}</small></a></li>`;
 }
 
-export function render(el) {
+export function render(el, sub) {
+  if (sub === 'review') return review.render(el);
   const today = todayISO();
   const { startDate } = getPrefs();
 
@@ -94,8 +123,12 @@ export function render(el) {
     <p class="home-date">${formatJP(today)}</p>
     ${counter(startDate, today)}
     ${startDate ? '' : `<ul class="facts">${eventRow(today)}</ul>`}
-    ${recentSection()}`;
+    ${meetRow(today)}
+    ${recentSection()}
+    ${reviewLink()}`;
   wireMemoItems(el);
+  el.querySelector('[data-meet]')?.addEventListener('click', () => setMet(today));
+  el.querySelector('[data-unmeet]')?.addEventListener('click', () => unsetMet(today));
 }
 
 function recentSection() {

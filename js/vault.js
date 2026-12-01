@@ -12,7 +12,8 @@ import {
   fromB64,
 } from './crypto.js';
 
-export const SCHEMA = 1; // データの形の版。項目を増やす時はここを上げて migrate() で古い形を直す
+export const SCHEMA = 2; // データの形の版。項目を増やす時はここを上げて migrate() で古い形を直す
+// 1 → 2: メモに details(くわしく)を足した
 export const MAX_FAILS = 5;
 export const WAIT_MS = 30000;
 const VERIFIER = { check: 'ferris' };
@@ -30,9 +31,12 @@ export function configure(opts = {}) {
   if (opts.iterations) iterations = opts.iterations;
 }
 
-function migrate(obj) {
-  // 今は第1版の形だけ。版が上がったら、ここで古い形を新しい形に直す
-  return { ...obj, v: SCHEMA };
+// 古い形で保存されたデータを、今の形に直す(保存し直すのは、次にそのデータを保存した時)
+export function migrate(obj) {
+  const out = { ...obj };
+  if (out.kind === 'memo' && !Array.isArray(out.details)) out.details = [];
+  out.v = SCHEMA;
+  return out;
 }
 
 function newId() {
@@ -61,7 +65,7 @@ export async function setup(password, initial = []) {
   const mem = new Map();
   for (const obj of initial) {
     const id = newId();
-    const data = { ...obj, v: SCHEMA };
+    const data = migrate(obj);
     recs.push({ id, ...(await encryptJSON(k, data)) });
     mem.set(id, { ...data, id });
   }
@@ -138,7 +142,7 @@ export async function save(obj) {
   requireKey();
   const id = obj.id || newId();
   const { id: _drop, ...rest } = obj;
-  const data = { ...rest, v: SCHEMA };
+  const data = migrate(rest);
   const k = key;
   const rec = { id, ...(await encryptJSON(k, data)) };
   await store.putItem(rec);

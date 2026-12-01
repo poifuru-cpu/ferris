@@ -1,6 +1,6 @@
 // Ferris のサービスワーカー: アプリのファイルをスマホに保存して、電波がなくても開けるようにする。
 // ファイルを変えて公開するときは VERSION を上げる(js/version.js も同じ値に)。
-const VERSION = '1.0.1';
+const VERSION = '1.1.0';
 const CACHE = `ferris-${VERSION}`;
 
 // 画面を出すのに必ず要るもの(1つでも保存できなければやり直す)
@@ -19,10 +19,13 @@ const FILES = [
   'js/dates.js',
   'js/editor.js',
   'js/events.js',
+  'js/meet-actions.js',
+  'js/meets.js',
   'js/memos.js',
   'js/milestones.js',
   'js/plans.js',
   'js/prefs.js',
+  'js/stamps.js',
   'js/wants.js',
   'js/icons.js',
   'js/util.js',
@@ -30,6 +33,7 @@ const FILES = [
   'js/views/home.js',
   'js/views/calendar.js',
   'js/views/notes.js',
+  'js/views/review.js',
   'js/views/settings.js',
   'icons/icon.svg',
   'icons/icon-192.png',

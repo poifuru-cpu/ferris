@@ -33,18 +33,34 @@ function chips(name, options, value, legend) {
     </fieldset>`;
 }
 
+function detailItem(d) {
+  return `<li data-detail="${esc(d)}"><span>${esc(d)}</span><button type="button" class="detail-del" aria-label="${esc(d)}を消す">${icon('close')}</button></li>`;
+}
+
 /* ---------- 3種類の書き方 ---------- */
 
 const FORMS = {
   memo: {
     title: (editing) => (editing ? 'メモを直す' : 'メモ'),
-    defaults: () => ({ text: '', category: getPrefs().lastCategory || DEFAULT_CATEGORY, answer: '', date: todayISO(), pinned: false }),
-    fromRecord: (r) => ({ text: r.text, category: r.category, answer: r.answer || '', date: r.date, pinned: !!r.pinned }),
-    hasContent: (f) => filled(f.text, f.answer),
+    defaults: () => ({
+      text: '', details: [], detailDraft: '', category: getPrefs().lastCategory || DEFAULT_CATEGORY, answer: '', date: todayISO(), pinned: false,
+    }),
+    fromRecord: (r) => ({
+      text: r.text, details: [...(r.details || [])], detailDraft: '', category: r.category, answer: r.answer || '', date: r.date, pinned: !!r.pinned,
+    }),
+    hasContent: (f) => filled(f.text, f.answer, f.detailDraft) || (f.details || []).length > 0,
     html: (f) => {
       const cat = CATEGORIES.find((c) => c.id === f.category) || CATEGORIES[0];
       return `
-        ${field('内容', `<textarea name="text" rows="4" data-main placeholder="${esc(cat.ex)}">${esc(f.text)}</textarea>`)}
+        ${field('内容', `<textarea name="text" rows="3" data-main placeholder="${esc(cat.ex)}">${esc(f.text)}</textarea>`)}
+        <div class="details-field">
+          <span class="field-label">くわしく(任意。例：寿司なら好きなネタ)</span>
+          <ul class="details-list" data-details>${(f.details || []).map(detailItem).join('')}</ul>
+          <div class="detail-add">
+            <input type="text" name="detailDraft" value="${esc(f.detailDraft || '')}" placeholder="例：サーモン" autocomplete="off" enterkeyhint="done">
+            <button type="button" class="btn btn-outline btn-small" data-add-detail>足す</button>
+          </div>
+        </div>
         ${chips('category', CATEGORIES, f.category, 'カテゴリ')}
         ${field('答え(聞けたら書く。書くと「聞けた」になります)', `<textarea name="answer" rows="2">${esc(f.answer)}</textarea>`, `data-answer ${f.category === 'ask' ? '' : 'hidden'}`)}
         ${field('メモした日', `<input type="date" name="date" value="${esc(f.date)}" max="${todayISO()}">`, 'class="field field-date"')}
@@ -52,6 +68,8 @@ const FORMS = {
     },
     read: (form) => ({
       text: form.text.value,
+      details: [...form.querySelectorAll('[data-detail]')].map((li) => li.dataset.detail),
+      detailDraft: form.detailDraft.value,
       category: form.category.value || DEFAULT_CATEGORY,
       answer: form.answer.value,
       date: form.date.value || todayISO(),
@@ -61,6 +79,32 @@ const FORMS = {
       const cat = CATEGORIES.find((c) => c.id === f.category);
       root.querySelector('[data-main]').placeholder = cat.ex;
       root.querySelector('[data-answer]').hidden = f.category !== 'ask';
+    },
+    // 「足す」ボタン・Enterで1つずつ足す、× で消す
+    wire: (root, notify) => {
+      const list = root.querySelector('[data-details]');
+      const input = root.querySelector('[name=detailDraft]');
+      const add = () => {
+        const v = input.value.trim();
+        const have = [...list.querySelectorAll('[data-detail]')].map((li) => li.dataset.detail);
+        if (v && !have.includes(v)) list.insertAdjacentHTML('beforeend', detailItem(v));
+        input.value = '';
+        input.focus();
+        notify();
+      };
+      root.querySelector('[data-add-detail]').addEventListener('click', add);
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
+          e.preventDefault(); // 日本語の変換中のEnterでは足さない
+          add();
+        }
+      });
+      list.addEventListener('click', (e) => {
+        const del = e.target.closest('.detail-del');
+        if (!del) return;
+        del.closest('[data-detail]').remove();
+        notify();
+      });
     },
     build: (f, existing) => buildMemo(f, { existing }) || { error: '内容を書いてください' },
     afterSave: async (rec, isNew) => {
@@ -207,6 +251,7 @@ function render() {
   f.addEventListener('submit', onSave);
   el.querySelector('[data-close]').addEventListener('click', onClose);
   el.querySelector('[data-delete]')?.addEventListener('click', onDelete);
+  form.wire?.(el, onInput);
 }
 
 function readFields() {

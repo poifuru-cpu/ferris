@@ -5,6 +5,7 @@ import * as vault from '../vault.js';
 import { open as openEditor } from '../editor.js';
 import { icon } from '../icons.js';
 import { esc } from '../util.js';
+import { setMet, unsetMet } from '../meet-actions.js';
 
 // 表示中の月と選んだ日は、タブを切り替えても覚えておく
 const state = { y: null, m: null, selected: null };
@@ -51,16 +52,26 @@ function draw(el, today) {
   const occ = monthOccurrences(y, m, occurrenceOpts());
   const marked = new Map();
   for (const o of occ) marked.set(o.date, (marked.get(o.date) || 0) + 1);
+  const met = new Set(vault.list('meet').map((r) => r.date));
 
   const cells = [];
   for (let i = 0; i < first; i++) cells.push('<span class="blank"></span>');
   for (let d = 1; d <= total; d++) {
     const iso = toISO(y, m, d);
-    const cls = [iso === today ? 'today' : '', marked.has(iso) ? 'has-ev' : ''].filter(Boolean).join(' ');
+    const cls = [iso === today ? 'today' : '', marked.has(iso) ? 'has-ev' : '', met.has(iso) ? 'met' : ''].filter(Boolean).join(' ');
     const n = marked.get(iso);
+    const label = `${formatJP(iso)}${met.has(iso) ? '、会った日' : ''}${n ? `、予定${n}件` : ''}`;
     cells.push(
-      `<button type="button" ${cls ? `class="${cls}"` : ''} data-date="${iso}" aria-pressed="${iso === state.selected}" aria-label="${formatJP(iso)}${n ? `、予定${n}件` : ''}">${d}</button>`,
+      `<button type="button" ${cls ? `class="${cls}"` : ''} data-date="${iso}" aria-pressed="${iso === state.selected}" aria-label="${label}">${d}</button>`,
     );
+  }
+
+  // 会った日: 今日までの日だけ付けられる
+  let meetLine = '';
+  if (met.has(state.selected)) {
+    meetLine = `<p class="meet-row is-done">${icon('check')}<span>会った日</span><button type="button" class="btn-quiet" data-unmeet>外す</button></p>`;
+  } else if (state.selected <= today) {
+    meetLine = `<button type="button" class="btn-quiet add-plan" data-meet>${icon('check')}この日に会った</button>`;
   }
 
   const dayItems = occ.filter((o) => o.date === state.selected);
@@ -87,8 +98,13 @@ function draw(el, today) {
                <p class="ex">例：19時 駅前で待ち合わせ／映画を観る</p>
              </div>`
       }
-      <button type="button" class="btn-quiet add-plan" data-add>${icon('plus')}この日に予定を入れる</button>
+      <div class="day-actions">
+        <button type="button" class="btn-quiet add-plan" data-add>${icon('plus')}この日に予定を入れる</button>
+        ${meetLine}
+      </div>
     </section>`;
+  el.querySelector('[data-meet]')?.addEventListener('click', () => setMet(state.selected));
+  el.querySelector('[data-unmeet]')?.addEventListener('click', () => unsetMet(state.selected));
 
   el.querySelectorAll('[data-move]').forEach((b) =>
     b.addEventListener('click', () => {

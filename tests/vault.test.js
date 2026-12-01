@@ -115,6 +115,21 @@ test('ロックの前に、登録しておいた処理(書きかけの保存な�
   assert.equal(called, 1);
 });
 
+test('前の版(1)で保存したメモも、くわしく欄が空の形で読める', async () => {
+  await vault.setup(PW);
+  // 前の版のメモを、くわしく欄なしで直接保存したことにする
+  const { encryptJSON, deriveKey } = await import('../js/crypto.js');
+  const kdf = store.meta.get('kdf');
+  const key = await deriveKey(PW, kdf.salt, kdf.iterations);
+  const box = await encryptJSON(key, { kind: 'memo', text: 'ダミー(古い形)', v: 1 });
+  store.items.set('old-1', { id: 'old-1', ...box });
+  vault.lock();
+  await vault.unlock(PW);
+  const m = vault.get('old-1');
+  assert.deepEqual(m.details, []);
+  assert.equal(m.v, vault.SCHEMA);
+});
+
 test('データには版番号が付く', async () => {
   await vault.setup(PW);
   const saved = await vault.save({ kind: 'memo', text: 'ダミー' });

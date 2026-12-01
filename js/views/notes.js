@@ -45,6 +45,7 @@ export function memoItem(m) {
           ${m.pinned ? `<span class="pin" aria-label="ピン留め">${icon('pin')}</span>` : ''}
         </span>
         <span class="post-text">${esc(m.text)}</span>
+        ${m.details && m.details.length ? `<span class="post-details">${m.details.map((d) => `<span>${esc(d)}</span>`).join('')}</span>` : ''}
         ${answer}
       </button>
     </li>`;

@@ -1,5 +1,5 @@
 // メモの決まりごと(画面に依存しない部分。テストしやすいようにここにまとめる)
-//   形: { kind:'memo', category, text, answer, date:'YYYY-MM-DD', pinned, createdAt, updatedAt }
+//   形: { kind:'memo', category, text, details:[], answer, date:'YYYY-MM-DD', pinned, createdAt, updatedAt }
 
 export const CATEGORIES = [
   { id: 'like', label: '好き', ex: '例：甘すぎないチョコ／白い花' },
@@ -44,11 +44,18 @@ export function buildMemo(fields, { now = Date.now(), existing = null } = {}) {
   const text = String(fields.text || '').trim();
   if (!text) return null;
   const category = CATEGORIES.some((c) => c.id === fields.category) ? fields.category : DEFAULT_CATEGORY;
+  // くわしく(寿司 → サーモン、えんがわ…)。入力欄に書いたまま「足す」を押していないものも入れる
+  const details = [];
+  for (const d of [...(fields.details || []), fields.detailDraft || '']) {
+    const s = String(d).trim();
+    if (s && !details.includes(s)) details.push(s);
+  }
   return {
     ...(existing || {}),
     kind: 'memo',
     category,
     text,
+    details,
     answer: category === 'ask' ? String(fields.answer || '').trim() : '',
     date: fields.date,
     pinned: !!fields.pinned,

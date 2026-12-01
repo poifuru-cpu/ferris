@@ -12,6 +12,13 @@ const paths = {
   share: '<path d="M12 3.5v11M8 7.5l4-4 4 4"/><path d="M7 11H5.5v9.5h13V11H17"/>',
   lock: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  check: '<path d="M5 12.5 10 17.5 19 7"/>',
+  chart: '<path d="M4 20h16"/><path d="M7 20v-6M12 20V8M17 20v-9"/>',
+  // スタンプ用の観覧車(アプリのアイコンと同じ形を細い線で)
+  ferris:
+    '<circle cx="12" cy="10" r="7"/><circle cx="12" cy="10" r="1"/>' +
+    '<path d="M12 3v14M5 10h14M7.05 5.05l9.9 9.9M16.95 5.05l-9.9 9.9"/>' +
+    '<path d="M12 10 8.5 21M12 10l3.5 11M6.5 21h11"/>',
 };
 
 export function icon(name, extraClass = '') {
